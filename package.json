@@ -1,0 +1,22 @@
+{
+  "name": "dom-3d-world-browser",
+  "version": "1.0.0",
+  "description": "Convert HTML/DOM structure into 3D space - buildings, rooms, portals",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && electron dist/main.js",
+    "dev": "tsc --watch & electron dist/main.js --dev"
+  },
+  "keywords": ["electron", "three.js", "3d", "browser", "dom"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "electron": "^30.0.0",
+    "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "three": "^0.164.0"
+  }
+}
