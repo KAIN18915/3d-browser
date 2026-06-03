@@ -3,9 +3,24 @@
  * Manages the hidden Chromium instance for DOM execution
  */
 
-import { BrowserWindow, WebContents, ipcMain, IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, WebContents, ipcMain } from 'electron';
 import * as path from 'path';
-import type { DOMSnapshot, LiveState } from '../types';
+import type { DOMNodeSnapshot, DOMSnapshot, LiveState } from '../types';
+
+const PREVIEW_TAG_MAP: Record<string, string> = {
+  html: 'building', body: 'building', main: 'building',
+  section: 'room', article: 'room', div: 'room', form: 'room',
+  nav: 'corridor', header: 'corridor', footer: 'corridor',
+  h1: 'signboard', h2: 'signboard', h3: 'signboard', h4: 'signboard', h5: 'signboard', h6: 'signboard',
+  p: 'label', li: 'label', span: 'label',
+  a: 'portal', button: 'portal',
+  input: 'terminal', textarea: 'terminal', select: 'terminal',
+  img: 'exhibit', picture: 'exhibit', canvas: 'exhibit',
+  video: 'screen', iframe: 'external'
+};
+
+const MAX_ELEMENT_PREVIEWS = 140;
+const MAX_PREVIEW_EDGE = 320;
 
 interface InvisibleBrowserOptions {
   width?: number;
@@ -235,11 +250,85 @@ export class InvisibleBrowser {
 
   async setInputValue(elementId: string, value: string): Promise<void> {
     if (!this.webContents) return;
-    // Escape single quotes in value
-    const escapedValue = value.replace(/'/g, "\\'");
-    await this.webContents.executeJavaScript(`
-      window.domAPI.setInputValue('${elementId}', '${escapedValue}')
-    `);
+    await this.webContents.executeJavaScript(
+      `window.domAPI.setInputValue(${JSON.stringify(elementId)}, ${JSON.stringify(value)})`
+    );
+  }
+
+  async captureElementPreviews(snapshot: DOMSnapshot): Promise<Record<string, string>> {
+    if (!this.webContents) return {};
+
+    try {
+      const full = await this.webContents.capturePage();
+      const size = full.getSize();
+      const scaleX = size.width / Math.max(snapshot.viewport.width, 1);
+      const scaleY = size.height / Math.max(snapshot.viewport.height, 1);
+
+      const targets = this.collectPreviewTargets(snapshot);
+      const previews: Record<string, string> = {};
+
+      for (const node of targets) {
+        const rect = node.boundingRect;
+        let x = Math.floor(rect.left * scaleX);
+        let y = Math.floor(rect.top * scaleY);
+        let w = Math.ceil(rect.width * scaleX);
+        let h = Math.ceil(rect.height * scaleY);
+
+        if (w < 4 || h < 4) continue;
+
+        x = Math.max(0, Math.min(x, size.width - 1));
+        y = Math.max(0, Math.min(y, size.height - 1));
+        w = Math.min(w, size.width - x);
+        h = Math.min(h, size.height - y);
+        if (w < 4 || h < 4) continue;
+
+        let cropped = full.crop({ x, y, width: w, height: h });
+        const maxEdge = Math.max(w, h);
+        if (maxEdge > MAX_PREVIEW_EDGE) {
+          const ratio = MAX_PREVIEW_EDGE / maxEdge;
+          cropped = cropped.resize({
+            width: Math.max(1, Math.round(w * ratio)),
+            height: Math.max(1, Math.round(h * ratio))
+          });
+        }
+
+        previews[node.id] = cropped.toDataURL();
+      }
+
+      return previews;
+    } catch (error) {
+      console.error('Failed to capture element previews:', error);
+      return {};
+    }
+  }
+
+  private collectPreviewTargets(snapshot: DOMSnapshot): DOMNodeSnapshot[] {
+    const result: DOMNodeSnapshot[] = [];
+
+    const walk = (node: DOMNodeSnapshot, depth: number): void => {
+      if (!node?.isVisible) return;
+      const kind = PREVIEW_TAG_MAP[node.tagName] || 'decoration';
+      const hasText = (node.textContent || '').trim().length > 0;
+      const important =
+        kind !== 'decoration' || hasText || node.isClickable || node.isInteractive;
+
+      if (important) {
+        const r = node.boundingRect;
+        const inViewport =
+          r.width >= 8 &&
+          r.height >= 8 &&
+          r.right > 0 &&
+          r.bottom > 0 &&
+          r.left < snapshot.viewport.width &&
+          r.top < snapshot.viewport.height;
+        if (inViewport) result.push(node);
+      }
+
+      node.children?.forEach((child) => walk(child, depth + 1));
+    };
+
+    walk(snapshot.rootNode, 0);
+    return result.slice(0, MAX_ELEMENT_PREVIEWS);
   }
 
   async scrollBy(deltaX: number, deltaY: number): Promise<void> {

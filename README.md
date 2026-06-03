@@ -241,6 +241,17 @@ src/
 
 ## トラブルシューティング
 
+### 「THREE.js failed to load」または 3D が真っ白
+
+Three.js **r160 以降は `three.min.js` が配布されていません**。`start.ps1` は `npm install` した `node_modules/three/build/three.module.min.js` を `dist/renderer/vendor/` にコピーします。
+
+```powershell
+npm install three
+.\start.ps1
+```
+
+起動ログに `THREE.js ready (from npm): ...\dist\renderer\vendor\three.module.min.js` と出れば OK です。CDN からのダウンロードは不要です。
+
 ### Electronインストール後も起動しない
 
 ```powershell

@@ -383,12 +383,25 @@ const domAPI = {
   },
 
   setInputValue: (elementId: string, value: string): void => {
-    const element = (document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId)) as HTMLInputElement | HTMLTextAreaElement | null;
-    if (element) {
+    const element = (document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId)) as
+      | HTMLInputElement
+      | HTMLTextAreaElement
+      | HTMLSelectElement
+      | null;
+    if (!element) return;
+
+    if (element instanceof HTMLSelectElement) {
       element.value = value;
-      element.dispatchEvent(new Event('input', { bubbles: true }));
-      element.dispatchEvent(new Event('change', { bubbles: true }));
+      if (!element.value && element.options.length > 0) {
+        const match = Array.from(element.options).find((o) => o.text === value || o.label === value);
+        if (match) element.value = match.value;
+      }
+    } else if ('value' in element) {
+      element.value = value;
     }
+
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
   },
 
   scrollBy: (deltaX: number, deltaY: number): void => {

@@ -95,18 +95,49 @@ async function setupInvisibleBrowser(): Promise<void> {
 // Snapshot & State Management
 // ============================================================================
 
+let previewRefreshTimer: NodeJS.Timeout | null = null;
+
 async function sendDOMSnapshot(): Promise<void> {
   if (!invisibleBrowser || !mainWindow) return;
   if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
 
   try {
     const snapshot = await invisibleBrowser.getDOMSnapshot();
-    if (snapshot && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('dom:snapshot', snapshot);
-    }
+    if (!snapshot || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+
+    mainWindow.webContents.send('dom:snapshot', snapshot);
+    await sendElementPreviews(snapshot);
   } catch (error) {
     console.error('Failed to send DOM snapshot:', error);
   }
+}
+
+async function sendElementPreviews(snapshot: DOMSnapshot): Promise<void> {
+  if (!invisibleBrowser || !mainWindow) return;
+  if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+
+  try {
+    const previews = await invisibleBrowser.captureElementPreviews(snapshot);
+    if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+
+    mainWindow.webContents.send('dom:previews', {
+      url: snapshot.url,
+      timestamp: Date.now(),
+      previews
+    });
+  } catch (error) {
+    console.error('Failed to send element previews:', error);
+  }
+}
+
+function schedulePreviewRefresh(): void {
+  if (previewRefreshTimer) clearTimeout(previewRefreshTimer);
+  previewRefreshTimer = setTimeout(async () => {
+    previewRefreshTimer = null;
+    if (!invisibleBrowser?.isReady()) return;
+    const snapshot = await invisibleBrowser.getDOMSnapshot();
+    if (snapshot) await sendElementPreviews(snapshot);
+  }, 450);
 }
 
 async function sendLiveState(): Promise<void> {
@@ -188,6 +219,7 @@ function setupIPCHandlers(): void {
   ipcMain.handle('interaction:input', async (_event, { domNodeId, value }: { domNodeId: string; value: string }) => {
     if (!invisibleBrowser) return;
     await invisibleBrowser.setInputValue(domNodeId, value);
+    schedulePreviewRefresh();
   });
 
   ipcMain.handle('interaction:focus', async (_event, { domNodeId }: { domNodeId: string }) => {

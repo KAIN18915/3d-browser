@@ -4,7 +4,7 @@
  */
 
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DOMSnapshot, LiveState, IPCChannels } from '../types';
+import type { DOMElementPreviews, DOMSnapshot, LiveState, IPCChannels } from '../types';
 
 // ============================================================================
 // API exposed to the 3D renderer
@@ -32,6 +32,7 @@ interface DOM3DAPI {
 
   // Event listeners
   onDOMSnapshot: (callback: (snapshot: DOMSnapshot) => void) => () => void;
+  onDOMPreviews: (callback: (payload: DOMElementPreviews) => void) => () => void;
   onDOMMutation: (callback: (mutation: Partial<DOMSnapshot>) => void) => () => void;
   onLiveState: (callback: (state: LiveState) => void) => () => void;
   onNavigationStarted: (callback: (data: { url: string }) => void) => () => void;
@@ -64,6 +65,12 @@ const api: DOM3DAPI = {
     const handler = (_event: unknown, snapshot: DOMSnapshot) => callback(snapshot);
     ipcRenderer.on('dom:snapshot', handler);
     return () => ipcRenderer.removeListener('dom:snapshot', handler);
+  },
+
+  onDOMPreviews: (callback) => {
+    const handler = (_event: unknown, payload: DOMElementPreviews) => callback(payload);
+    ipcRenderer.on('dom:previews', handler);
+    return () => ipcRenderer.removeListener('dom:previews', handler);
   },
 
   onDOMMutation: (callback) => {

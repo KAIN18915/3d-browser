@@ -84,6 +84,69 @@
       flex: 1;
       position: relative;
       overflow: hidden;
+      cursor: crosshair;
+    }
+
+    #scene-container.fps-active {
+      cursor: none;
+    }
+
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      margin: -10px 0 0 -10px;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 40;
+      transition: opacity 0.15s;
+    }
+
+    #scene-container.fps-active #crosshair {
+      opacity: 1;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(226, 232, 240, 0.85);
+    }
+
+    #crosshair::before {
+      left: 9px;
+      top: 4px;
+      width: 2px;
+      height: 12px;
+    }
+
+    #crosshair::after {
+      left: 4px;
+      top: 9px;
+      width: 12px;
+      height: 2px;
+    }
+
+    #fps-hint {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(26, 26, 46, 0.88);
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: #a0aec0;
+      pointer-events: none;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    #scene-container.fps-active #fps-hint {
+      display: none;
     }
 
     /* Status Bar */
@@ -187,6 +250,8 @@
     }
 
     #legend .color-box.building { background: #4a5568; }
+    #legend .color-box.room { background: #718096; }
+    #legend .color-box.corridor { background: #ed8936; }
     #legend .color-box.portal { background: #4299e1; }
     #legend .color-box.signboard { background: #f6ad55; }
     #legend .color-box.screen { background: #3182ce; }
@@ -237,9 +302,29 @@
     }
 
     #input-panel h4 {
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       color: #e2e8f0;
       font-size: 13px;
+    }
+
+    #input-panel .input-hint {
+      font-size: 11px;
+      color: #718096;
+      margin-bottom: 10px;
+    }
+
+    #input-panel .input-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    #input-panel button.secondary {
+      background: #2d3748;
+    }
+
+    #input-panel button.secondary:hover {
+      background: #4a5568;
     }
 
     #input-panel input,
@@ -286,7 +371,10 @@
     </div>
 
     <!-- 3D Scene -->
-    <div id="scene-container"></div>
+    <div id="scene-container">
+      <div id="crosshair" aria-hidden="true"></div>
+      <div id="fps-hint">Click — walk the DOM town · Blocks follow HTML nesting (grid inside each room)</div>
+    </div>
 
     <!-- Status Bar -->
     <div id="status-bar">
@@ -312,13 +400,18 @@
 
     <!-- Legend -->
     <div id="legend">
-      <h3>3D World Legend</h3>
-      <div class="item"><div class="color-box building"></div> Building/Room (sections)</div>
-      <div class="item"><div class="color-box signboard"></div> Signboard (headings)</div>
-      <div class="item"><div class="color-box portal"></div> Portal (links/buttons)</div>
-      <div class="item"><div class="color-box screen"></div> Screen (videos)</div>
-      <div class="item"><div class="color-box terminal"></div> Terminal (inputs)</div>
-      <div class="item"><div class="color-box external"></div> External (iframes)</div>
+      <h3>DOM town map</h3>
+      <div class="item" style="color:#a0aec0">Top-level = blocks (DOM order)</div>
+      <div class="item" style="color:#a0aec0">Inside = children on a grid</div>
+      <div class="item" style="color:#a0aec0">No overlap (walkable)</div>
+      <div class="item"><div class="color-box portal"></div> Links / buttons</div>
+      <div class="item"><div class="color-box terminal"></div> Inputs / forms</div>
+      <h3 style="margin-top:10px">Controls</h3>
+      <div class="item" style="color:#a0aec0">WASD / arrows — walk</div>
+      <div class="item" style="color:#a0aec0">Shift — sprint</div>
+      <div class="item" style="color:#a0aec0">Space / Ctrl — up / down</div>
+      <div class="item" style="color:#a0aec0">E — portal / form input</div>
+      <div class="item" style="color:#a0aec0">Facades show 2D page crop</div>
     </div>
 
     <!-- Tooltip -->
@@ -329,13 +422,25 @@
 
     <!-- Input Panel -->
     <div id="input-panel">
-      <h4>Enter Value</h4>
-      <input type="text" id="input-field" placeholder="Type here...">
-      <button id="input-submit">Submit</button>
+      <h4 id="input-panel-title">Edit form field</h4>
+      <p class="input-hint">Typed text is sent to the invisible 2D browser (live sync).</p>
+      <input type="text" id="input-field" placeholder="Type here..." autocomplete="off">
+      <textarea id="input-textarea" placeholder="Type here..." style="display:none" rows="4"></textarea>
+      <div class="input-actions">
+        <button type="button" id="input-submit">Apply (Enter)</button>
+        <button type="button" id="input-cancel" class="secondary">Close (Esc)</button>
+      </div>
     </div>
   </div>
 
-  <script src="vendor/three.min.js"></script>
-  <script src="app.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js"
+    }
+  }
+  </script>
+  <script type="module" src="vendor/load-three.mjs"></script>
+  <script defer src="app.js"></script>
 </body>
 </html>

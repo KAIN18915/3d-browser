@@ -64,6 +64,13 @@ export interface DOMSnapshot {
   timestamp: number;
 }
 
+/** Cropped 2D previews from the invisible browser (data URLs keyed by dom node id) */
+export interface DOMElementPreviews {
+  url: string;
+  timestamp: number;
+  previews: Record<string, string>;
+}
+
 // ============================================================================
 // Interactive State Types
 // ============================================================================
@@ -164,6 +171,7 @@ export interface BoundingBox {
 export interface IPCChannels {
   // Main -> Renderer
   'dom:snapshot': DOMSnapshot;
+  'dom:previews': DOMElementPreviews;
   'dom:mutation': Partial<DOMSnapshot>;
   'dom:liveState': LiveState;
   'navigation:started': { url: string };

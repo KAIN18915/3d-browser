@@ -39,33 +39,27 @@ New-Item -ItemType Directory -Force -Path $rendererDist | Out-Null
 New-Item -ItemType Directory -Force -Path $vendorDir | Out-Null
 Copy-Item (Join-Path $PWD "src\renderer\index.html") (Join-Path $rendererDist "index.html") -Force
 Copy-Item (Join-Path $PWD "src\renderer\app.js") (Join-Path $rendererDist "app.js") -Force
+Copy-Item (Join-Path $PWD "src\renderer\vendor\load-three.mjs") (Join-Path $vendorDir "load-three.mjs") -Force
 
-# Bundle THREE.js locally (Electron file:// cannot rely on node_modules relative paths)
-$threeDest = Join-Path $vendorDir "three.min.js"
-if (-not (Test-Path $threeDest)) {
-    Write-Host "Downloading THREE.js..." -ForegroundColor Yellow
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $threeUrls = @(
-        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r164/three.min.js",
-        "https://cdn.jsdelivr.net/npm/three@0.164.0/build/three.min.js"
-    )
-    $downloaded = $false
-    foreach ($url in $threeUrls) {
-        try {
-            Invoke-WebRequest -Uri $url -OutFile $threeDest -UseBasicParsing
-            if ((Get-Item $threeDest).Length -gt 10000) {
-                $downloaded = $true
-                break
-            }
-        } catch {
-            Remove-Item $threeDest -Force -ErrorAction SilentlyContinue
-        }
-    }
-    if (-not $downloaded) {
-        Write-Host "WARNING: Could not download THREE.js. 3D view may not render." -ForegroundColor Red
-    } else {
-        Write-Host "THREE.js ready: $threeDest" -ForegroundColor Green
-    }
+# THREE r160+ no longer ships three.min.js — copy ES module build from npm (no CDN)
+$threeModuleMin = Join-Path $PWD "node_modules\three\build\three.module.min.js"
+$threeModule = Join-Path $PWD "node_modules\three\build\three.module.js"
+$threeDest = Join-Path $vendorDir "three.module.min.js"
+
+if (-not (Test-Path $threeModuleMin) -and -not (Test-Path $threeModule)) {
+    Write-Host "Installing three package..." -ForegroundColor Yellow
+    npm install three --no-audit --no-fund
+}
+
+if (Test-Path $threeModuleMin) {
+    Copy-Item $threeModuleMin $threeDest -Force
+    Write-Host "THREE.js ready (from npm): $threeDest" -ForegroundColor Green
+} elseif (Test-Path $threeModule) {
+    Copy-Item $threeModule $threeDest -Force
+    Write-Host "THREE.js ready (unminified module): $threeDest" -ForegroundColor Green
+} else {
+    Write-Host "WARNING: three package not found. Run: npm install three" -ForegroundColor Red
+    Write-Host "         3D view will not render until three.module.min.js exists in dist\renderer\vendor\" -ForegroundColor Red
 }
 
 $electronExe = Join-Path $PWD "node_modules\electron\dist\electron.exe"
