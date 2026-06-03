@@ -114,8 +114,14 @@ function extractBoundingRect(element: Element): DOMRectSnapshot {
   };
 }
 
-function generateNodeId(): string {
-  return `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+function getOrCreateNodeId(element: Element): string {
+  const htmlElement = element as HTMLElement;
+  const existing = htmlElement.dataset?.dom3dId;
+  if (existing) return existing;
+
+  const id = `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  htmlElement.dataset.dom3dId = id;
+  return id;
 }
 
 function extractDOMNode(
@@ -130,7 +136,7 @@ function extractDOMNode(
   // Skip very deep nesting
   if (depth > 20) return null;
 
-  const id = generateNodeId();
+  const id = getOrCreateNodeId(element);
   const isVisible = isElementVisible(element);
 
   // Extract children recursively
@@ -356,28 +362,28 @@ const domAPI = {
 
   // Interaction methods
   clickElement: (elementId: string): void => {
-    const element = document.getElementById(elementId);
+    const element = document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId);
     if (element) {
-      element.click();
+      (element as HTMLElement).click();
     }
   },
 
   focusElement: (elementId: string): void => {
-    const element = document.getElementById(elementId);
+    const element = document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId);
     if (element) {
       (element as HTMLElement).focus();
     }
   },
 
   blurElement: (elementId: string): void => {
-    const element = document.getElementById(elementId);
+    const element = document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId);
     if (element && document.activeElement === element) {
       (element as HTMLElement).blur();
     }
   },
 
   setInputValue: (elementId: string, value: string): void => {
-    const element = document.getElementById(elementId) as HTMLInputElement | HTMLTextAreaElement | null;
+    const element = (document.querySelector(`[data-dom3d-id="${elementId}"]`) || document.getElementById(elementId)) as HTMLInputElement | HTMLTextAreaElement | null;
     if (element) {
       element.value = value;
       element.dispatchEvent(new Event('input', { bubbles: true }));

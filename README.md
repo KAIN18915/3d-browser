@@ -23,6 +23,170 @@ HTML/DOM構造を3D空間の建物・部屋・通路・看板・ポータルに�
 - **インタラクション**: 3D上のリンクをクリック、フォームに入力、スクロール相当の移動
 - **MutationObserver**: React/Vue/Next.jsなど動的サイトの変更を検知・反映
 
+## クイックスタート
+
+### 方法0: ブラウザでデモを見る（Electron不要、最も簡単）
+
+**Electronのインストールが難しい場合は、まずデモ版をお試しください：**
+
+1. `demo.html` をブラウザで開く（PowerShellなら `Start-Process .\demo.html`）
+2. 「Sample: News」や「Sample: Form」ボタンをクリック
+3. 3D空間にDOM構造が表示されるのを確認
+
+これはフル機能版のサブセットですが、3D DOM変換のコンセプトを体験できます。
+
+### 方法1: PowerShell（Electronフル版、推奨）
+
+```powershell
+# まず実行ポリシーを変更（必要な場合）
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+
+# セットアップと起動
+.\start.ps1
+```
+
+### 方法2: コマンドプロンプト
+
+```cmd
+start.bat
+```
+
+PowerShell から実行する場合は:
+
+```powershell
+.\start.bat
+```
+
+### 方法3: 手動インストール（プロキシ/証明書問題がある場合）
+
+```powershell
+# 1. npm設定を調整
+npm config set strict-ssl false
+npm config set registry https://registry.npmjs.org/
+
+# 2. 必要に応じてプロキシ設定
+# npm config set proxy http://proxy.company.com:8080
+# npm config set https-proxy http://proxy.company.com:8080
+
+# 3. インストール
+npm install typescript three @types/node --save-dev
+
+# 4. Electronを別途インストール（証明書問題がある場合）
+# 方法A: SSL緩和オプションで再試行
+npm install electron --save-dev --strict-ssl=false
+
+# 方法B: 手動ダウンロード
+# https://github.com/electron/electron/releases から Windows版をダウンロード
+# 解凍して PATH に追加
+
+# 5. ビルドと起動
+npm run build
+npm start
+```
+
+## よくある問題と解決策
+
+### 問題1: `UNABLE_TO_VERIFY_LEAF_SIGNATURE` または証明書エラー
+
+**原因**: 企業プロキシやセルフサイン証明書が原因でnpmがSSL検証に失敗
+
+**解決策1**:
+```bash
+npm config set strict-ssl false
+npm config set registry https://registry.npmjs.org/
+npm install
+```
+
+**解決策2**（企業プロキシの場合）:
+```bash
+npm config set proxy http://your-proxy:port
+npm config set https-proxy http://your-proxy:port
+npm install
+```
+
+### 問題2: Electronのインストールが失敗する
+
+**解決策1**（SSL緩和）:
+```bash
+npm install electron --save-dev --strict-ssl=false
+```
+
+**解決策2**（手動ダウンロード）:
+1. https://github.com/electron/electron/releases/latest から Windows版をダウンロード
+2. `electron-vXX.X.X-win32-x64.zip` をダウンロード
+3. 任意の場所に解凍
+4. 解凍したフォルダをPATHに追加、または `electron.exe` を直接実行
+
+**解決策3**（環境変数で回避）:
+```powershell
+$env:ELECTRON_SKIP_BINARY_DOWNLOAD="1"
+npm install
+```
+
+### 問題2b: `Electron failed to install correctly`
+
+**原因**: npmパッケージは入ったが、Chromiumバイナリのダウンロード（postinstall）が証明書エラーで失敗した状態。`npm install` は「up to date」と判断して再取得しません。
+
+**解決策**（バイナリだけ再取得）:
+```powershell
+$env:NODE_TLS_REJECT_UNAUTHORIZED="0"
+node node_modules\electron\install.js
+```
+
+それでもダメな場合（electronをクリーン再インストール）:
+```powershell
+Remove-Item -Recurse -Force node_modules\electron
+$env:NODE_TLS_REJECT_UNAUTHORIZED="0"
+npm install electron@30 --save-dev
+```
+
+最終手段（手動ダウンロード）:
+1. https://github.com/electron/electron/releases から `electron-v30.x-win32-x64.zip` を取得
+2. 解凍した中身（`electron.exe` 等）を `node_modules\electron\dist\` に配置
+3. `.\start.ps1` を再実行
+
+なお `.\start.ps1` は上記のバイナリ再取得を自動で試みるようになっています。
+
+### 問題3: `tsc` コマンドが見つからない
+
+**解決策**:
+```bash
+npm install typescript --save-dev
+npx tsc
+# または
+node_modules\.bin\tsc
+```
+
+### 問題4: PowerShellでスクリプト実行がブロックされる
+
+**エラー**:
+```
+cannot be loaded because running scripts is disabled on this system
+```
+
+**解決策**:
+```powershell
+# 一時的にポリシーを変更（現在のプロセスのみ）
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+
+# 再度実行
+.\start.ps1
+```
+
+### 問題5: ファイルロックで削除できない
+
+**解決策**:
+1. すべてのNode.jsプロセスを終了（タスクマネージャーで確認）
+2. PowerShell/CMDを管理者権限で開き直す
+3. 以下を実行：
+```powershell
+# ロック解除を試行
+Get-Process -Name "node" | Stop-Process -Force
+Start-Sleep 2
+Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
+npm install
+```
+
 ## プロジェクト構造
 
 ```
@@ -41,51 +205,6 @@ src/
 ├── types.ts                # 共有型定義
 └── main.ts                 # メインエントリ（ビルド後）
 ```
-
-## セットアップ
-
-### 前提条件
-
-- Node.js 18以上
-- npm
-
-### インストール
-
-```bash
-npm install
-```
-
-または手動で依存関係をインストール：
-
-```bash
-npm install electron three typescript @types/node
-```
-
-### ビルド
-
-```bash
-npm run build
-```
-
-### 実行
-
-```bash
-npm start
-```
-
-開発モード（DevTools表示）：
-
-```bash
-npm run dev
-```
-
-## 使い方
-
-1. アプリ起動後、URLバーにWebサイトのURLを入力
-2. 3D空間が生成される
-3. マウスドラッグで視点移動、スクロールでズーム
-4. リンク・ボタン（青いポータル）をクリックで遷移
-5. 入力端末（緑のターミナル）をクリックでフォーム入力
 
 ## 技術詳細
 
@@ -119,6 +238,40 @@ npm run dev
 - [x] フェーズ3: 各要素タイプの3Dレンダラー
 - [x] フェーズ4: インタラクション同期
 - [ ] フェーズ5: 一般サイト対応の拡張・最適化
+
+## トラブルシューティング
+
+### Electronインストール後も起動しない
+
+```powershell
+# Electronが正しくインストールされているか確認
+test-path node_modules\electron\package.json
+
+# バイナリの場所を確認
+Get-ChildItem node_modules\electron\dist -ErrorAction SilentlyContinue
+
+# 手動でElectronをPATHに追加する場合
+$env:PATH += ";C:\path\to\electron\folder"
+```
+
+### ビルドが成功してもウィンドウが開かない
+
+```powershell
+# コンソール出力を確認
+npm start 2>&1 | Tee-Object -FilePath "debug.log"
+
+# DevToolsを有効にして起動（package.jsonのscripts.devを使用）
+npm run dev
+```
+
+### 企業環境での完全オフラインインストール
+
+1. 別のPCで依存関係をインストール
+2. `node_modules`フォルダをコピー
+3. 以下をコピー先で実行：
+```bash
+npm install --offline
+```
 
 ## ライセンス
 

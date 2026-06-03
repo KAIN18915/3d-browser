@@ -2,18 +2,30 @@
   "name": "dom-3d-world-browser",
   "version": "1.0.0",
   "description": "Convert HTML/DOM structure into 3D space - buildings, rooms, portals",
-  "main": "dist/main.js",
+  "main": "dist/main/index.js",
   "scripts": {
-    "build": "tsc",
-    "start": "npm run build && electron dist/main.js",
-    "dev": "tsc --watch & electron dist/main.js --dev"
+    "build": "npx tsc",
+    "build:safe": "node_modules/.bin/tsc || npx tsc || node node_modules/typescript/bin/tsc",
+    "start": "npm run build && npx electron dist/main/index.js",
+    "start:safe": "npm run build:safe && npx electron dist/main/index.js",
+    "dev": "npm run build && npx electron dist/main/index.js --dev",
+    "install:deps": "npm install --strict-ssl=false --legacy-peer-deps",
+    "install:electron": "npm install electron --save-dev --strict-ssl=false || npm install electron --save-dev --force",
+    "clean": "rmdir /s /q node_modules 2>nul || rm -rf node_modules 2>/dev/null; del package-lock.json 2>nul || rm package-lock.json 2>/dev/null",
+    "rebuild": "npm run clean && npm run install:deps && npm run build"
   },
-  "keywords": ["electron", "three.js", "3d", "browser", "dom"],
+  "keywords": [
+    "electron",
+    "three.js",
+    "3d",
+    "browser",
+    "dom"
+  ],
   "author": "",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "electron": "^30.0.0",
+    "electron": "^30.5.1",
     "typescript": "^5.4.0"
   },
   "dependencies": {

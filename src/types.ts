@@ -106,7 +106,7 @@ export interface WorldObject {
   rotation: Vector3;
   scale: Vector3;
   semanticRole: SemanticRole;
-  metadata: Record<string, unknown>;
+  metadata: Record<string, any>;
 }
 
 export type WorldObjectType =

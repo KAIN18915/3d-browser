@@ -3,9 +3,7 @@
  * Renders different DOM element types as 3D objects in Three.js
  */
 
-// Three.js loaded via CDN
-declare const THREE: typeof import('three');
-
+// Three.js is loaded via CDN (global THREE). See src/three-global.d.ts.
 import type { WorldObject, TextRenderData, ImageRenderData, VideoRenderData, PortalRenderData } from '../types';
 
 // ============================================================================

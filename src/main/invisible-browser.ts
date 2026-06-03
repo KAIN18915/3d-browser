@@ -125,12 +125,30 @@ export class InvisibleBrowser {
 
   async goBack(): Promise<boolean> {
     if (!this.webContents) return false;
-    return this.webContents.navigationHistory.goBack();
+    const nav = this.webContents.navigationHistory as any;
+    if (nav && typeof nav.canGoBack === 'function' && !nav.canGoBack()) {
+      return false;
+    }
+    if (nav && typeof nav.goBack === 'function') {
+      nav.goBack();
+    } else {
+      (this.webContents as any).goBack?.();
+    }
+    return true;
   }
 
   async goForward(): Promise<boolean> {
     if (!this.webContents) return false;
-    return this.webContents.navigationHistory.goForward();
+    const nav = this.webContents.navigationHistory as any;
+    if (nav && typeof nav.canGoForward === 'function' && !nav.canGoForward()) {
+      return false;
+    }
+    if (nav && typeof nav.goForward === 'function') {
+      nav.goForward();
+    } else {
+      (this.webContents as any).goForward?.();
+    }
+    return true;
   }
 
   async reload(): Promise<void> {

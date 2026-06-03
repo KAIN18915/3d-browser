@@ -3,9 +3,8 @@
  * Manages the Three.js scene, camera, and world objects
  */
 
-// Three.js and OrbitControls loaded via CDN
-declare const THREE: typeof import('three');
-let OrbitControls: any;
+// Three.js and OrbitControls are loaded via CDN (global THREE/OrbitControls).
+// See src/three-global.d.ts.
 import type { WorldModel, WorldObject, DOMSnapshot, LiveState } from '../types';
 import { Semantic3DMapper } from './semantic-mapper';
 import {
@@ -40,7 +39,7 @@ export class SceneManager {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
-  private controls: OrbitControls;
+  private controls: any;
   private raycaster: THREE.Raycaster;
   private mouse: THREE.Vector2;
 
@@ -56,9 +55,6 @@ export class SceneManager {
   constructor(container: HTMLElement) {
     this.semanticMapper = new Semantic3DMapper();
     this.objectMeshes = new Map();
-
-    // Load OrbitControls from global if available (CDN loaded)
-    OrbitControls = (window as any).THREE?.OrbitControls || (window as any).OrbitControls;
 
     // Initialize renderers
     this.renderers = new Map([
@@ -99,7 +95,7 @@ export class SceneManager {
     container.appendChild(this.renderer.domElement);
 
     // Create controls (with fallback)
-    const OrbitControlsClass = OrbitControls || (window as any).THREE?.OrbitControls;
+    const OrbitControlsClass = (window as any).OrbitControls || (window as any).THREE?.OrbitControls;
     if (OrbitControlsClass) {
       this.controls = new OrbitControlsClass(this.camera, this.renderer.domElement);
       this.controls.enableDamping = true;
@@ -165,13 +161,13 @@ export class SceneManager {
     const canvas = this.renderer.domElement;
 
     // Mouse move for hover
-    canvas.addEventListener('mousemove', (event) => {
+    canvas.addEventListener('mousemove', (event: MouseEvent) => {
       this.updateMousePosition(event);
       this.handleHover();
     });
 
     // Click for interaction
-    canvas.addEventListener('click', (event) => {
+    canvas.addEventListener('click', (event: MouseEvent) => {
       this.updateMousePosition(event);
       this.handleClick();
     });
@@ -466,7 +462,7 @@ export class SceneManager {
   private ensureControls(): any {
     if (!this.controls) {
       // Try to re-initialize controls if available
-      const OrbitControlsClass = OrbitControls || (window as any).THREE?.OrbitControls;
+      const OrbitControlsClass = (window as any).OrbitControls || (window as any).THREE?.OrbitControls;
       if (OrbitControlsClass && this.renderer && this.camera) {
         this.controls = new OrbitControlsClass(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;

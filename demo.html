@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOM 3D World - Browser Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f23;
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+    #app { display: flex; flex-direction: column; height: 100vh; }
+    #navbar {
+      display: flex; align-items: center; padding: 8px 16px;
+      background: #1a1a2e; border-bottom: 1px solid #2d3748; gap: 8px;
+    }
+    #navbar button {
+      padding: 8px 12px; background: #2d3748; border: 1px solid #4a5568;
+      border-radius: 4px; color: #e2e8f0; cursor: pointer;
+    }
+    #navbar button:hover { background: #4a5568; }
+    #url-bar {
+      flex: 1; padding: 8px 12px; background: #0f0f23;
+      border: 1px solid #4a5568; border-radius: 4px; color: #e2e8f0;
+    }
+    #scene-container { flex: 1; position: relative; }
+    #status-bar {
+      display: flex; align-items: center; padding: 6px 16px;
+      background: #1a1a2e; border-top: 1px solid #2d3748;
+      font-size: 12px; gap: 16px;
+    }
+    #legend {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(26, 26, 46, 0.9); border: 1px solid #2d3748;
+      border-radius: 8px; padding: 12px; font-size: 12px;
+    }
+    #legend h3 { margin-bottom: 8px; color: #e2e8f0; font-size: 13px; }
+    #legend .item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+    #legend .color-box { width: 12px; height: 12px; border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="navbar">
+      <button id="btn-sample1">Sample: News</button>
+      <button id="btn-sample2">Sample: Form</button>
+      <button id="btn-paste">Paste HTML</button>
+      <input type="text" id="url-bar" placeholder="Enter URL (CORS required)..." value="">
+      <button id="btn-load">Load</button>
+    </div>
+    <div id="scene-container"></div>
+    <div id="status-bar">
+      <span>Objects: <span id="object-count">0</span></span>
+      <span>Status: <span id="status-text">Ready</span></span>
+    </div>
+    <div id="legend">
+      <h3>3D World Legend</h3>
+      <div class="item"><div class="color-box" style="background:#4a5568"></div> Building/Section</div>
+      <div class="item"><div class="color-box" style="background:#f6ad55"></div> Heading</div>
+      <div class="item"><div class="color-box" style="background:#4299e1"></div> Link/Button</div>
+      <div class="item"><div class="color-box" style="background:#48bb78"></div> Input</div>
+      <div class="item"><div class="color-box" style="background:#3182ce"></div> Media</div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r164/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.164.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    // Simple DOM 3D World Demo - Browser Version (No Electron)
+    // This is a simplified version that works with pasted HTML
+
+    const SAMPLE_NEWS = `
+      <html>
+        <head><title>Demo News Site</title></head>
+        <body>
+          <header>
+            <nav>
+              <a href="#home">Home</a>
+              <a href="#world">World</a>
+              <a href="#tech">Tech</a>
+              <a href="#sports">Sports</a>
+            </nav>
+          </header>
+          <main>
+            <article>
+              <h1>Breaking News: 3D Browser Technology</h1>
+              <p>Scientists have discovered a new way to visualize web pages in three dimensions.</p>
+              <p>The technology transforms HTML structure into virtual buildings and rooms.</p>
+              <a href="#read-more">Read More</a>
+            </article>
+            <article>
+              <h2>Technology Section</h2>
+              <p>Latest updates from the tech world.</p>
+              <ul>
+                <li>New AI models released</li>
+                <li>Quantum computing advances</li>
+                <li>Space exploration updates</li>
+              </ul>
+            </article>
+          </main>
+          <footer>
+            <p>&copy; 2024 Demo News</p>
+            <a href="#contact">Contact Us</a>
+          </footer>
+        </body>
+      </html>
+    `;
+
+    const SAMPLE_FORM = `
+      <html>
+        <head><title>Demo Form</title></head>
+        <body>
+          <header><h1>Registration Form</h1></header>
+          <main>
+            <form>
+              <h2>Personal Information</h2>
+              <label>Name: <input type="text" name="name" placeholder="Enter name"></label>
+              <label>Email: <input type="email" name="email" placeholder="Enter email"></label>
+              <label>Password: <input type="password" name="pass"></label>
+              <h3>Preferences</h3>
+              <label><input type="checkbox"> Subscribe to newsletter</label>
+              <button type="submit">Submit</button>
+              <button type="reset">Reset</button>
+            </form>
+          </main>
+        </body>
+      </html>
+    `;
+
+    // DOM Snapshot Extractor
+    function extractDOMSnapshot(doc) {
+      const root = doc.documentElement;
+
+      function processNode(element, depth = 0, parentId = null) {
+        if (!element || depth > 15) return null;
+
+        const tagName = element.tagName?.toLowerCase();
+        if (!tagName || ['script', 'style', 'link', 'meta', 'noscript'].includes(tagName)) {
+          return null;
+        }
+
+        const rect = element.getBoundingClientRect ?
+          { x: 0, y: depth * 100, width: 200, height: 50 } :
+          { x: 0, y: depth * 100, width: 200, height: 50 };
+
+        const id = `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+        const children = [];
+        for (const child of element.children || []) {
+          const childSnapshot = processNode(child, depth + 1, id);
+          if (childSnapshot) children.push(childSnapshot);
+        }
+
+        const text = element.textContent?.trim() || '';
+
+        return {
+          id,
+          tagName,
+          textContent: text.substring(0, 100),
+          attributes: Array.from(element.attributes || []).reduce((acc, attr) => {
+            acc[attr.name] = attr.value;
+            return acc;
+          }, {}),
+          boundingRect: rect,
+          isVisible: true,
+          isClickable: ['a', 'button', 'input'].includes(tagName),
+          isInteractive: ['input', 'textarea', 'button', 'a', 'select'].includes(tagName),
+          children,
+          parentId
+        };
+      }
+
+      return {
+        url: doc.URL || 'about:blank',
+        title: doc.title || 'Untitled',
+        viewport: { width: 1920, height: 1080, devicePixelRatio: 1 },
+        rootNode: processNode(root),
+        timestamp: Date.now()
+      };
+    }
+
+    // 3D Renderer
+    class DOM3DRenderer {
+      constructor(container) {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x0f0f23);
+        this.scene.fog = new THREE.FogExp2(0x0f0f23, 0.02);
+
+        this.camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+        this.camera.position.set(0, 20, 50);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true });
+        this.renderer.setSize(container.clientWidth, container.clientHeight);
+        container.appendChild(this.renderer.domElement);
+
+        this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+
+        this.raycaster = new THREE.Raycaster();
+        this.mouse = new THREE.Vector2();
+        this.objects = [];
+
+        this.setupLighting();
+        this.setupInteraction(container);
+        this.animate();
+      }
+
+      setupLighting() {
+        const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+        this.scene.add(ambient);
+
+        const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+        dir.position.set(50, 100, 50);
+        this.scene.add(dir);
+      }
+
+      setupInteraction(container) {
+        container.addEventListener('mousemove', (e) => {
+          const rect = container.getBoundingClientRect();
+          this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        });
+
+        container.addEventListener('click', () => {
+          this.raycaster.setFromCamera(this.mouse, this.camera);
+          const intersects = this.raycaster.intersectObjects(this.objects, true);
+          if (intersects.length > 0) {
+            const obj = intersects[0].object;
+            if (obj.userData.tagName === 'a') {
+              alert(`Link clicked: ${obj.userData.href || '#'}`);
+            }
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          this.camera.aspect = container.clientWidth / container.clientHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+      }
+
+      createObject(node, x, z) {
+        const colors = {
+          'body': 0x4a5568, 'main': 0x4a5568, 'section': 0x718096,
+          'article': 0xe2e8f0, 'nav': 0xed8936, 'header': 0xed8936,
+          'footer': 0xed8936, 'h1': 0xf6ad55, 'h2': 0xf6ad55, 'h3': 0xf6ad55,
+          'p': 0xe2e8f0, 'li': 0xe2e8f0, 'span': 0xe2e8f0,
+          'a': 0x4299e1, 'button': 0x4299e1,
+          'input': 0x48bb78, 'textarea': 0x48bb78, 'select': 0x48bb78,
+          'img': 0x3182ce, 'video': 0x3182ce,
+          'div': 0x2d3748, 'form': 0x2d3748
+        };
+
+        const color = colors[node.tagName] || 0x718096;
+        const height = node.tagName.startsWith('h') ? 2 : 1;
+
+        const geometry = new THREE.BoxGeometry(4, height, 2);
+        const material = new THREE.MeshStandardMaterial({
+          color: color,
+          transparent: true,
+          opacity: node.tagName === 'a' || node.tagName === 'button' ? 0.8 : 0.6
+        });
+
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, -node.boundingRect.y * 0.1, z);
+        mesh.userData = { tagName: node.tagName, href: node.attributes?.href };
+
+        this.scene.add(mesh);
+        this.objects.push(mesh);
+
+        // Add text label
+        if (node.textContent) {
+          this.createTextLabel(node.textContent, x, -node.boundingRect.y * 0.1 + height/2 + 0.5, z);
+        }
+
+        // Process children
+        let childX = x - (node.children.length * 2);
+        for (const child of node.children) {
+          this.createObject(child, childX, z + 3);
+          childX += 4;
+        }
+      }
+
+      createTextLabel(text, x, y, z) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'rgba(0,0,0,0)';
+        ctx.fillRect(0, 0, 512, 64);
+        ctx.font = 'bold 24px Arial';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText(text.substring(0, 30), 256, 40);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        const geometry = new THREE.PlaneGeometry(6, 0.8);
+        const material = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          side: THREE.DoubleSide
+        });
+
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        this.scene.add(mesh);
+      }
+
+      renderSnapshot(snapshot) {
+        // Clear existing
+        for (const obj of this.objects) {
+          this.scene.remove(obj);
+        }
+        this.objects = [];
+
+        // Reset camera
+        this.camera.position.set(0, 20, 50);
+        this.controls.target.set(0, -10, 0);
+
+        // Create 3D objects from snapshot
+        if (snapshot.rootNode) {
+          this.createObject(snapshot.rootNode, 0, 0);
+        }
+
+        document.getElementById('object-count').textContent =
+          this.countNodes(snapshot.rootNode);
+      }
+
+      countNodes(node) {
+        if (!node) return 0;
+        let count = 1;
+        for (const child of node.children || []) {
+          count += this.countNodes(child);
+        }
+        return count;
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        this.controls.update();
+
+        // Animate portals
+        for (const obj of this.objects) {
+          if (obj.userData.tagName === 'a' || obj.userData.tagName === 'button') {
+            obj.material.emissive = new THREE.Color(0x4299e1);
+            obj.material.emissiveIntensity = 0.2 + Math.sin(Date.now() * 0.002) * 0.1;
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    // Initialize
+    const container = document.getElementById('scene-container');
+    const renderer = new DOM3DRenderer(container);
+
+    // Load sample
+    function loadHTML(html) {
+      document.getElementById('status-text').textContent = 'Loading...';
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      const snapshot = extractDOMSnapshot(doc);
+
+      renderer.renderSnapshot(snapshot);
+      document.getElementById('status-text').textContent = 'Loaded: ' + (doc.title || 'Untitled');
+    }
+
+    // Event handlers
+    document.getElementById('btn-sample1').addEventListener('click', () => {
+      loadHTML(SAMPLE_NEWS);
+    });
+
+    document.getElementById('btn-sample2').addEventListener('click', () => {
+      loadHTML(SAMPLE_FORM);
+    });
+
+    document.getElementById('btn-paste').addEventListener('click', () => {
+      const html = prompt('Paste HTML code:');
+      if (html) loadHTML(html);
+    });
+
+    document.getElementById('btn-load').addEventListener('click', () => {
+      const url = document.getElementById('url-bar').value;
+      if (url) {
+        // Note: Direct URL loading requires CORS proxy or server
+        fetch(url)
+          .then(r => r.text())
+          .then(loadHTML)
+          .catch(e => {
+            alert('Cannot load URL due to CORS. Try pasting HTML directly.');
+            console.error(e);
+          });
+      }
+    });
+
+    // Load default sample
+    loadHTML(SAMPLE_NEWS);
+  </script>
+</body>
+</html>

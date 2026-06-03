@@ -39,6 +39,13 @@ function createMainWindow(): BrowserWindow {
   const rendererPath = path.join(__dirname, '..', 'renderer', 'index.html');
   window.loadFile(rendererPath);
 
+  window.on('closed', () => {
+    if (mainWindow === window) {
+      mainWindow = null;
+    }
+    stopPeriodicUpdates();
+  });
+
   // Open DevTools in development
   if (process.argv.includes('--dev')) {
     window.webContents.openDevTools();
@@ -90,10 +97,11 @@ async function setupInvisibleBrowser(): Promise<void> {
 
 async function sendDOMSnapshot(): Promise<void> {
   if (!invisibleBrowser || !mainWindow) return;
+  if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
 
   try {
     const snapshot = await invisibleBrowser.getDOMSnapshot();
-    if (snapshot) {
+    if (snapshot && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('dom:snapshot', snapshot);
     }
   } catch (error) {
@@ -103,10 +111,14 @@ async function sendDOMSnapshot(): Promise<void> {
 
 async function sendLiveState(): Promise<void> {
   if (!invisibleBrowser || !mainWindow) return;
+  if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) {
+    stopPeriodicUpdates();
+    return;
+  }
 
   try {
     const liveState = await invisibleBrowser.getLiveState();
-    if (liveState) {
+    if (liveState && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('dom:liveState', liveState);
     }
   } catch (error) {
